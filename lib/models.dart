@@ -78,7 +78,7 @@ class UserProfile {
     required this.name,
     required this.email,
     required this.mobile,
-    this.emergencyContact = "+91 9876543210",
+    this.emergencyContact = "+91 112",
   });
 
   Map<String, dynamic> toJson() => {
