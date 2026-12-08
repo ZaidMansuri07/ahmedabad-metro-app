@@ -25,8 +25,11 @@ class PaymentQrWindowScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Demo payment: this QR is deliberately NOT a real upi:// link, so no UPI app
+    // can send real money to a made-up account. A real app would get this
+    // from a payment gateway (e.g. Razorpay) with the operator's merchant ID.
     final upiPayload =
-        "upi://pay?pa=gmrc.tickets@upi&pn=Gujarat%20Metro%20Rail&am=${totalFare.toStringAsFixed(2)}&cu=INR&tn=Ticket_${fromStation}_to_$toStation";
+        "DEMO-PAYMENT | Gujarat Metro student project | Amount: INR ${totalFare.toStringAsFixed(2)} | $fromStation to $toStation";
 
     return Scaffold(
       appBar: AppBar(
@@ -67,6 +70,7 @@ class PaymentQrWindowScreen extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     "$fromStation → $toStation ($passengers ${passengers > 1 ? 'Passengers' : 'Passenger'})",
+                    textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: MetroColors.textDark),
                   ),
                 ],
@@ -101,7 +105,7 @@ class PaymentQrWindowScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    "Scan with any UPI App (GPay, PhonePe, Paytm) on another device or tap below to proceed",
+                    "Demo payment for this student project: no real money is charged. Tap the QR or the button below to continue.",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: MetroColors.textMuted),
                   ),
@@ -137,10 +141,10 @@ class PaymentQrWindowScreen extends StatelessWidget {
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.security, size: 16, color: Colors.green),
+                      Icon(Icons.info_outline, size: 16, color: Colors.green),
                       SizedBox(width: 6),
                       Text(
-                        "Secured by GMRC Bank Gateway",
+                        "Simulated payment (demo mode)",
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.green),
                       ),
                     ],
@@ -262,7 +266,7 @@ class _PaymentGateProcessingWindowState extends State<PaymentGateProcessingWindo
     return Scaffold(
       backgroundColor: MetroColors.screenBg,
       appBar: AppBar(
-        title: const Text("GMRC Payment Gateway"),
+        title: const Text("Payment Gateway (Demo)"),
       ),
       body: _isSuccess
           ? Center(
@@ -327,10 +331,15 @@ class _PaymentGateProcessingWindowState extends State<PaymentGateProcessingWindo
                         ),
                         const Divider(height: 20),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text("Journey: ${widget.fromStation} → ${widget.toStation}",
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                            Expanded(
+                              child: Text(
+                                "Journey: ${widget.fromStation} → ${widget.toStation}",
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -405,13 +414,17 @@ class _PaymentGateProcessingWindowState extends State<PaymentGateProcessingWindo
 
   Widget _buildPaymentOption(String title, IconData icon) {
     final isSelected = _selectedMethod == title;
-    return ListTile(
-      leading: Icon(icon, color: isSelected ? MetroColors.primaryOrange : MetroColors.textMuted),
-      title: Text(title, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, fontSize: 14)),
-      trailing: isSelected
-          ? const Icon(Icons.check_circle, color: MetroColors.primaryOrange)
-          : const Icon(Icons.radio_button_unchecked, color: MetroColors.textMuted),
-      onTap: () => setState(() => _selectedMethod = title),
+    // Own Material layer so the tap ripple shows on the white card.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        leading: Icon(icon, color: isSelected ? MetroColors.primaryOrange : MetroColors.textMuted),
+        title: Text(title, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, fontSize: 14)),
+        trailing: isSelected
+            ? const Icon(Icons.check_circle, color: MetroColors.primaryOrange)
+            : const Icon(Icons.radio_button_unchecked, color: MetroColors.textMuted),
+        onTap: () => setState(() => _selectedMethod = title),
+      ),
     );
   }
 }
@@ -421,6 +434,7 @@ class MainTabNavigatorRedirect extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MainTabNavigator();
+    // Index 2 = "View Ticket" tab, so the new ticket is shown right after paying.
+    return const MainTabNavigator(initialIndex: 2);
   }
 }

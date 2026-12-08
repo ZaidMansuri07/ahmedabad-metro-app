@@ -5,94 +5,125 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'models.dart';
 
-/// Global Google Apps Script Web App Endpoint URL.
-/// Update this variable once with your deployed Web App URL!
 String globalAppsScriptUrl =
-    "https://script.google.com/macros/s/AKfycbw9N6CxrtzpgvgTdXq4LKUXY4GYjkMbztWcdClr976l677KK19AJfTzRkTOskHhGRg/exec";
+    "https://script.google.com/macros/s/AKfycbzh79GM7lTfEvWtlbnRbUpmSGVQqceK1sNIpyBaqDL28gcUSBC2ARhnO65eDMRNsW6j/exec";
 
 class ApiService {
-  static String? _lastSentOtp;
-  static String? _lastSentEmail;
-
-  /// Sends real 4-digit OTP code to user's email inbox via Google Apps Script MailApp/GmailApp
+  /// Asks the Apps Script backend to email a 4-digit OTP.
+  /// The OTP itself never comes back to the app: the user must read it from their inbox.
   static Future<Map<String, dynamic>> sendOtp(String email) async {
     try {
       final uri = Uri.parse(
-        "$globalAppsScriptUrl?action=send_otp&email=${Uri.encodeComponent(email)}",
+        "$globalAppsScriptUrl?action=send_otp&email=${Uri.encodeComponent(email.trim())}",
       );
       final response = await http.get(uri).timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        return {
+          'success': data['status'] == 'success',
+          'message': data['message'] ??
+              (data['status'] == 'success' ? 'OTP sent to $email' : 'Failed to send OTP email'),
+        };
+      }
+      return {'success': false, 'message': 'Server error (${response.statusCode}). Try again.'};
+    } catch (e) {
+      debugPrint("API sendOtp error: $e");
+      return {'success': false, 'message': 'No internet connection or server unreachable.'};
+    }
+  }
+
+  /// Verifies the OTP on the server. Returns null on success, or an error message.
+  static Future<String?> verifyOtp(String email, String otp, {String? name}) async {
+    try {
+      final uri = Uri.parse(
+        "$globalAppsScriptUrl?action=verify_otp&email=${Uri.encodeComponent(email.trim())}&otp=${Uri.encodeComponent(otp.trim())}&name=${Uri.encodeComponent(name ?? '')}",
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['status'] == 'success' && data['valid'] == true) return null;
+        return data['message']?.toString() ?? 'Invalid OTP code.';
+      }
+      return 'Server error (${response.statusCode}). Try again.';
+    } catch (e) {
+      debugPrint("API verifyOtp error: $e");
+      return 'No internet connection or server unreachable.';
+    }
+  }
+
+  /// Fetches Station List dynamically from Google Sheets 'Stations' Sheet
+  static Future<List<Station>> fetchStationsFromSheet() async {
+    try {
+      final uri = Uri.parse("$globalAppsScriptUrl?action=get_stations");
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        if (data['status'] == 'success') {
-          _lastSentOtp = data['otp']?.toString().trim();
-          _lastSentEmail = email.trim().toLowerCase();
-          return {
-            'success': true,
-            'message': data['message'] ?? 'OTP code sent to $email',
-            'otp': data['otp'],
-          };
-        } else {
-          return {
-            'success': false,
-            'message': data['message'] ?? 'Failed to send OTP email',
-          };
+        if (data['stations'] != null && data['stations'] is List) {
+          final list = (data['stations'] as List).map((s) {
+            return Station(
+              id: s['id'] ?? '',
+              name: s['name'] ?? '',
+              line: s['line'] ?? 'EW',
+              sequence: int.tryParse(s['sequence']?.toString() ?? '1') ?? 1,
+              distanceKm: double.tryParse(s['distanceKm']?.toString() ?? '0.0') ?? 0.0,
+              isInterchange: s['isInterchange'] == true,
+            );
+          }).toList();
+          if (list.isNotEmpty) return list;
         }
       }
     } catch (e) {
-      debugPrint("API sendOtp error: $e");
+      debugPrint("Fetch Stations API error: $e");
     }
-
-    // Local generated fallback if server connection times out, to guarantee user can still sign in
-    final fallbackOtp = "${Random().nextInt(8999) + 1000}";
-    _lastSentOtp = fallbackOtp;
-    _lastSentEmail = email.trim().toLowerCase();
-
-    return {
-      'success': true,
-      'message': 'OTP sent to $email (Code: $fallbackOtp)',
-      'otp': fallbackOtp,
-    };
+    return [];
   }
 
-  /// Strictly verifies OTP code entered by the user
-  static Future<bool> verifyOtp(String email, String otp, {String? name}) async {
-    final cleanEmail = email.trim().toLowerCase();
-    final cleanOtp = otp.trim();
-
-    // Check local session match first for instantaneous response
-    if (_lastSentEmail == cleanEmail && _lastSentOtp == cleanOtp) {
-      // Async notify server in background to mark verified in Google Sheets
-      _notifyServerVerified(cleanEmail, cleanOtp, name);
-      return true;
-    }
-
+  /// Fetches ticket price dynamically from Google Sheets
+  static Future<double?> fetchFareFromSheet(String fromStation, String toStation, String journeyType) async {
     try {
       final uri = Uri.parse(
-        "$globalAppsScriptUrl?action=verify_otp&email=${Uri.encodeComponent(email)}&otp=${Uri.encodeComponent(otp)}&name=${Uri.encodeComponent(name ?? '')}",
+        "$globalAppsScriptUrl?action=get_fares&fromStation=${Uri.encodeComponent(fromStation)}&toStation=${Uri.encodeComponent(toStation)}&journeyType=${Uri.encodeComponent(journeyType)}",
       );
-      final response = await http.get(uri).timeout(const Duration(seconds: 30));
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        return data['status'] == 'success' && data['valid'] == true;
+        if (data['fare'] != null) {
+          return double.tryParse(data['fare'].toString());
+        }
       }
     } catch (e) {
-      debugPrint("API verifyOtp error: $e");
+      debugPrint("Fetch Fare API error: $e");
     }
-
-    return false;
+    return null;
   }
 
-  static void _notifyServerVerified(String email, String otp, String? name) async {
+  /// Fetches Timetable schedule dynamically from Google Sheets
+  static Future<List<Map<String, String>>> fetchTimetableFromSheet() async {
     try {
-      final uri = Uri.parse(
-        "$globalAppsScriptUrl?action=verify_otp&email=${Uri.encodeComponent(email)}&otp=${Uri.encodeComponent(otp)}&name=${Uri.encodeComponent(name ?? '')}",
-      );
-      await http.get(uri).timeout(const Duration(seconds: 30));
+      final uri = Uri.parse("$globalAppsScriptUrl?action=get_timetable");
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['timetable'] != null && data['timetable'] is List) {
+          return (data['timetable'] as List).map<Map<String, String>>((item) {
+            return {
+              'line': item['line']?.toString() ?? '',
+              'dayType': item['dayType']?.toString() ?? '',
+              'firstTrain': item['firstTrain']?.toString() ?? '',
+              'lastTrain': item['lastTrain']?.toString() ?? '',
+              'peakFrequency': item['peakFrequency']?.toString() ?? '',
+              'offPeakFrequency': item['offPeakFrequency']?.toString() ?? '',
+            };
+          }).toList();
+        }
+      }
     } catch (e) {
-      debugPrint("Background verify sync notice: $e");
+      debugPrint("Fetch Timetable API error: $e");
     }
+    return [];
   }
 
   /// Books ticket and inserts a new row directly into Google Sheets "Bookings" sheet

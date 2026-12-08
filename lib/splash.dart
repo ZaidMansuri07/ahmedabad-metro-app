@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'app_state.dart';
 import 'colors.dart';
-import 'logo_painter.dart';
 import 'main_navigator.dart';
 import 'signin.dart';
 
@@ -13,22 +12,15 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-
+class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    );
-    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeIn);
 
-    _animController.forward();
-
-    Timer(const Duration(seconds: 2), () {
+    // Show the splash for 3 seconds while restoring any saved login.
+    final restore = globalAppState.restoreSession();
+    Timer(const Duration(milliseconds: 3000), () async {
+      await restore;
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
@@ -40,52 +32,54 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 
   @override
-  void dispose() {
-    _animController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: MetroColors.screenBg,
-      body: FadeTransition(
-        opacity: _fadeAnim,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const GujaratMetroLogoWidget(size: 150),
-              const SizedBox(height: 20),
-              const Text(
-                "આપણી મેટ્રો",
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: MetroColors.primaryOrange,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                "AHMEDABAD METRO",
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: MetroColors.textDark,
-                  letterSpacing: 3.0,
-                ),
-              ),
-              const SizedBox(height: 40),
-              const SizedBox(
-                width: 32,
-                height: 32,
-                child: CircularProgressIndicator(
-                  color: MetroColors.primaryOrange,
-                  strokeWidth: 3,
-                ),
-              ),
-            ],
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: SizedBox.expand(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            child: Image.asset(
+              'assets/images/splash_white.png',
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return Image.asset(
+                  'assets/images/splash.png',
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Image.asset(
+                          'assets/images/logo.png',
+                          width: 180,
+                          height: 180,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) => const Icon(
+                            Icons.subway,
+                            size: 100,
+                            color: MetroColors.primaryOrange,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        const Text(
+                          "ગુજરાત મેટ્રો",
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: MetroColors.primaryOrange,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ),
       ),

@@ -7,14 +7,16 @@ import 'signin.dart';
 import 'view_tickets.dart';
 
 class MainTabNavigator extends StatefulWidget {
-  const MainTabNavigator({super.key});
+  final int initialIndex;
+
+  const MainTabNavigator({super.key, this.initialIndex = 0});
 
   @override
   State<MainTabNavigator> createState() => MainTabNavigatorState();
 }
 
 class MainTabNavigatorState extends State<MainTabNavigator> {
-  int currentIndex = 0;
+  late int currentIndex;
 
   final List<Widget> _pages = const [
     DashboardView(),
@@ -22,15 +24,25 @@ class MainTabNavigatorState extends State<MainTabNavigator> {
     ViewTicketsView(),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialIndex == 1 && !globalAppState.isLoggedIn) {
+      currentIndex = 0;
+    } else {
+      currentIndex = widget.initialIndex;
+    }
+  }
+
   void onTabTapped(int index) {
-    // Intercept Book Ticket tab if user is in Guest Mode
+    // Intercept and strictly block Book Ticket tab if user is in Guest Mode (not logged in)
     if (index == 1 && !globalAppState.isLoggedIn) {
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: const Text("Sign In Required"),
-          content: const Text("You must Sign In with your email address to access Book Ticket."),
+          content: const Text("You must Sign In with your email address to book metro tickets."),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -45,10 +57,12 @@ class MainTabNavigatorState extends State<MainTabNavigator> {
                 Navigator.pop(context);
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const SignInScreen()),
+                  MaterialPageRoute(
+                    builder: (context) => const SignInScreen(redirectToBookTicket: true),
+                  ),
                 );
               },
-              child: const Text("Sign In Now"),
+              child: const Text("Login Here"),
             ),
           ],
         ),

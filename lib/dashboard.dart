@@ -5,6 +5,7 @@ import 'colors.dart';
 import 'fare_enquiry.dart';
 import 'help.dart';
 import 'journey_planner.dart';
+import 'live_status_card.dart';
 import 'main_navigator.dart';
 import 'metro_map.dart';
 import 'profile.dart';
@@ -41,10 +42,12 @@ class DashboardView extends StatelessWidget {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (context) => const SignInScreen()),
+                MaterialPageRoute(
+                  builder: (context) => const SignInScreen(redirectToBookTicket: true),
+                ),
               );
             },
-            child: const Text("Sign In Now"),
+            child: const Text("Login Here"),
           ),
         ],
       ),
@@ -78,7 +81,7 @@ class DashboardView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Text(
-                "Welcome to Metro Ahmedabad",
+                "Welcome to Gujarat Metro",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 18,
@@ -88,9 +91,13 @@ class DashboardView extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+
+            // Live next-train countdown, last-train warning and crowd level
+            const LiveStatusCard(),
             const SizedBox(height: 24),
 
-            // Grid of Dashboard Features with Online Image / Graphic Icons
+            // Grid of Dashboard Features (Loads Local Asset Icons with Fallback)
             GridView.count(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -99,12 +106,12 @@ class DashboardView extends StatelessWidget {
               mainAxisSpacing: 20,
               childAspectRatio: 0.82,
               children: [
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/3209/3209865.png",
+                  assetPath: "assets/icons/book_ticket.png",
                   fallbackIcon: Icons.qr_code_2,
-                  label: "Book Ticket",
                   iconColor: Colors.teal,
+                  label: "Book Ticket",
                   onTap: () {
                     if (!globalAppState.isLoggedIn) {
                       _showSignInRequiredDialog(context);
@@ -118,12 +125,12 @@ class DashboardView extends StatelessWidget {
                     }
                   },
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/1042/1042339.png",
+                  assetPath: "assets/icons/view_ticket.png",
                   fallbackIcon: Icons.confirmation_number_outlined,
-                  label: "View Ticket",
                   iconColor: Colors.redAccent,
+                  label: "View Ticket",
                   onTap: () {
                     final navState = context.findAncestorStateOfType<MainTabNavigatorState>();
                     if (navState != null) {
@@ -133,52 +140,52 @@ class DashboardView extends StatelessWidget {
                     }
                   },
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/2855/2855572.png",
+                  assetPath: "assets/icons/fare_enquiry.png",
                   fallbackIcon: Icons.subway_outlined,
-                  label: "Fare Enquiry",
                   iconColor: Colors.blueAccent,
+                  label: "Fare Enquiry",
                   onTap: () => _navigateToScreen(context, const FareEnquiryView()),
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/3448/3448620.png",
+                  assetPath: "assets/icons/station_list.png",
                   fallbackIcon: Icons.format_list_bulleted,
-                  label: "Station List",
                   iconColor: Colors.green,
+                  label: "Station List",
                   onTap: () => _navigateToScreen(context, const StationListView()),
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/854/854878.png",
+                  assetPath: "assets/icons/metro_map.png",
                   fallbackIcon: Icons.map_outlined,
-                  label: "Metro Map",
                   iconColor: Colors.purple,
+                  label: "Metro Map",
                   onTap: () => _navigateToScreen(context, const MetroMapView()),
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/2972/2972531.png",
+                  assetPath: "assets/icons/timetable.png",
                   fallbackIcon: Icons.access_time_outlined,
-                  label: "Time Table",
                   iconColor: Colors.orange,
+                  label: "Time Table",
                   onTap: () => _navigateToScreen(context, const TimeTableView()),
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/1828/1828940.png",
+                  assetPath: "assets/icons/help.png",
                   fallbackIcon: Icons.help_outline,
-                  label: "Help",
                   iconColor: Colors.indigo,
+                  label: "Help",
                   onTap: () => _navigateToScreen(context, const HelpView()),
                 ),
-                _buildGridImageItem(
+                _buildGridItem(
                   context,
-                  imageUrl: "https://cdn-icons-png.flaticon.com/512/1000/1000846.png",
+                  assetPath: "assets/icons/journey_planner.png",
                   fallbackIcon: Icons.alt_route,
-                  label: "Journey Planner",
                   iconColor: Colors.deepOrange,
+                  label: "Journey Planner",
                   onTap: () => _navigateToScreen(context, const JourneyPlannerView()),
                 ),
               ],
@@ -189,12 +196,12 @@ class DashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildGridImageItem(
+  Widget _buildGridItem(
     BuildContext context, {
-    required String imageUrl,
+    required String assetPath,
     required IconData fallbackIcon,
-    required String label,
     required Color iconColor,
+    required String label,
     required VoidCallback onTap,
   }) {
     return GestureDetector(
@@ -204,7 +211,7 @@ class DashboardView extends StatelessWidget {
           Container(
             width: 80,
             height: 80,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: MetroColors.cardBg,
               borderRadius: BorderRadius.circular(20),
@@ -216,14 +223,10 @@ class DashboardView extends StatelessWidget {
                 ),
               ],
             ),
-            child: Image.network(
-              imageUrl,
+            child: Image.asset(
+              assetPath,
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) {
-                return Icon(fallbackIcon, size: 38, color: iconColor);
-              },
-              loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) return child;
                 return Icon(fallbackIcon, size: 38, color: iconColor);
               },
             ),

@@ -3,17 +3,16 @@ import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'app_state.dart';
 import 'colors.dart';
-import 'logo_painter.dart';
 import 'main_navigator.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
   final String email;
-  final String demoOtp;
+  final bool redirectToBookTicket;
 
   const OtpVerificationScreen({
     super.key,
     required this.email,
-    required this.demoOtp,
+    this.redirectToBookTicket = false,
   });
 
   @override
@@ -60,19 +59,24 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
 
     setState(() => _isVerifying = true);
-    final isValid = await ApiService.verifyOtp(widget.email, otp);
+    final error = await ApiService.verifyOtp(widget.email, otp);
+    if (!mounted) return;
     setState(() => _isVerifying = false);
 
-    if (isValid && mounted) {
+    if (error == null) {
       globalAppState.setUser(widget.email);
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (context) => const MainTabNavigator()),
+        MaterialPageRoute(
+          builder: (context) => MainTabNavigator(
+            initialIndex: widget.redirectToBookTicket ? 1 : 0,
+          ),
+        ),
         (route) => false,
       );
-    } else if (mounted) {
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Invalid OTP code. Please check the code sent to ${widget.email}.")),
+        SnackBar(content: Text(error)),
       );
     }
   }
@@ -98,7 +102,19 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           child: Column(
             children: [
               const SizedBox(height: 20),
-              const GujaratMetroLogoWidget(size: 110),
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.subway,
+                    size: 70,
+                    color: MetroColors.primaryOrange,
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               const Text(
                 "આપણી મેટ્રો",

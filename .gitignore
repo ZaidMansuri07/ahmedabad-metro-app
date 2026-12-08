@@ -43,3 +43,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local-only folders (APK is published as a GitHub Release instead)
+*.apk
+/phone_apk/
+/android_icon_backup/
+/presentation/

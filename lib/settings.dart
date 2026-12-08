@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'api_service.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'app_state.dart';
 import 'colors.dart';
 
 class SettingsView extends StatefulWidget {
@@ -10,59 +11,78 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
-  late TextEditingController _urlController;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(text: globalAppsScriptUrl);
-  }
-
-  void _saveUrl() {
-    globalAppsScriptUrl = _urlController.text.trim();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Google Apps Script Endpoint URL Saved!")),
-    );
-    Navigator.pop(context);
+  void _toggleLocationPermission(bool enable) async {
+    if (enable) {
+      final status = await Permission.location.request();
+      if (status.isGranted) {
+        globalAppState.setLocationEnabled(true);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Location permission granted!")),
+          );
+        }
+      } else {
+        globalAppState.setLocationEnabled(false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Location permission was denied.")),
+          );
+        }
+      }
+    } else {
+      globalAppState.setLocationEnabled(false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Settings")),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              "Google Apps Script Web App URL",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              "Preferences & Permissions",
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: MetroColors.textDark),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              "Paste your deployed Google Apps Script Web App URL to link this Flutter app with your Google Sheets backend.",
-              style: TextStyle(fontSize: 13, color: MetroColors.textMuted),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _urlController,
-              decoration: InputDecoration(
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                labelText: "Apps Script Deployment Exec URL",
+            const SizedBox(height: 12),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: MetroColors.borderGray),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _saveUrl,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: MetroColors.primaryOrange,
-                  foregroundColor: Colors.white,
-                ),
-                child: const Text("Save Configuration", style: TextStyle(fontWeight: FontWeight.bold)),
+              // Material layer so the switch tiles' tap ripple shows on the white card.
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                children: [
+                  SwitchListTile(
+                    activeTrackColor: MetroColors.primaryOrange,
+                    title: const Text("Promotional Messages & Alerts", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    subtitle: const Text("Receive personalized metro offers and service updates", style: TextStyle(fontSize: 12, color: MetroColors.textMuted)),
+                    value: globalAppState.promoMessagesEnabled,
+                    onChanged: (val) => globalAppState.setPromoMessages(val),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  SwitchListTile(
+                    activeTrackColor: MetroColors.primaryOrange,
+                    title: const Text("Location Services", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                    subtitle: const Text("Enable GPS location to find nearest metro station", style: TextStyle(fontSize: 12, color: MetroColors.textMuted)),
+                    value: globalAppState.locationEnabled,
+                    onChanged: _toggleLocationPermission,
+                  ),
+                ],
+              ),
               ),
             ),
           ],

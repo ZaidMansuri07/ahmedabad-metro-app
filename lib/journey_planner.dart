@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'app_state.dart';
 import 'colors.dart';
 import 'models.dart';
+import 'route_service.dart';
+import 'train_status_service.dart';
 
 class JourneyPlannerView extends StatefulWidget {
   const JourneyPlannerView({super.key});
@@ -14,6 +16,15 @@ class _JourneyPlannerViewState extends State<JourneyPlannerView> {
   String _origin = ewLineStations.first.name;
   String _destination = nsLineStations.last.name;
   bool _calculated = false;
+  List<Map<String, String>> _timetable = [];
+
+  @override
+  void initState() {
+    super.initState();
+    TrainStatusService.loadTimetable().then((t) {
+      if (mounted) setState(() => _timetable = t);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,54 +121,141 @@ class _JourneyPlannerViewState extends State<JourneyPlannerView> {
             ),
             if (_calculated) ...[
               const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "Route Details",
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const Divider(height: 20),
-                    _buildRouteRow(Icons.my_location, "Board at", _origin, MetroColors.primaryOrange),
-                    const SizedBox(height: 12),
-                    _buildRouteRow(
-                      Icons.swap_calls,
-                      "Interchange",
-                      "Old High Court Station (Switch EW <-> NS)",
-                      MetroColors.ewBlue,
-                    ),
-                    const SizedBox(height: 12),
-                    _buildRouteRow(Icons.location_on, "Exit at", _destination, MetroColors.nsRed),
-                    const Divider(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Est. Travel Time: 32 mins", style: TextStyle(fontWeight: FontWeight.bold)),
-                        Text(
-                          "Fare: ₹${FareService.calculateFare(_origin, _destination).toStringAsFixed(0)}",
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: MetroColors.primaryOrange),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              _buildResultCard(),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildResultCard() {
+    final plan = RouteService.plan(_origin, _destination);
+    final cardDecoration = BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      boxShadow: [
+        BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4)),
+      ],
+    );
+
+    if (plan.legs.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(20),
+        decoration: cardDecoration,
+        child: const Text("Origin and destination are the same. Please pick two different stations."),
+      );
+    }
+
+    final firstLeg = plan.legs.first;
+    final status = TrainStatusService.statusFor(
+      _timetable.isEmpty ? const [] : _timetable,
+      firstLeg.line,
+      DateTime.now(),
+    );
+    final fare = FareService.calculateFare(_origin, _destination);
+
+    final rows = <Widget>[];
+    for (var i = 0; i < plan.legs.length; i++) {
+      final leg = plan.legs[i];
+      final color = leg.line == "EW" ? MetroColors.ewBlue : MetroColors.nsRed;
+      if (i == 0) {
+        rows.add(_buildRouteRow(Icons.my_location, "Board at", leg.from.name, MetroColors.primaryOrange));
+      } else {
+        rows.add(_buildRouteRow(
+          Icons.swap_calls,
+          "Change line at",
+          "$interchangeStationName  (walk to ${leg.lineName} platform, ~$interchangeMinutes min)",
+          MetroColors.primaryOrange,
+        ));
+      }
+      rows.add(Padding(
+        padding: const EdgeInsets.only(left: 10, top: 6, bottom: 6),
+        child: Row(
+          children: [
+            Container(width: 3, height: 34, color: color),
+            const SizedBox(width: 19),
+            Expanded(
+              child: Text(
+                "${leg.lineName} towards ${leg.towards}\n${leg.stops} stop${leg.stops == 1 ? '' : 's'} · ${leg.distanceKm.toStringAsFixed(1)} km",
+                style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ));
+    }
+    rows.add(_buildRouteRow(Icons.location_on, "Exit at", plan.legs.last.to.name, MetroColors.nsRed));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: cardDecoration,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text("Route Details", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Divider(height: 20),
+          ...rows,
+          const Divider(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _stat(Icons.timer_outlined, "~${plan.estimatedMinutes} min", "Travel time"),
+              _stat(Icons.route, "${plan.distanceKm.toStringAsFixed(1)} km", "${plan.totalStops} stops"),
+              _stat(Icons.currency_rupee, fare.toStringAsFixed(0), "Fare"),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildLiveStatus(status),
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(IconData icon, String value, String label) {
+    return Column(
+      children: [
+        Icon(icon, color: MetroColors.primaryOrange, size: 22),
+        const SizedBox(height: 4),
+        Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+        Text(label, style: const TextStyle(fontSize: 11, color: MetroColors.textMuted)),
+      ],
+    );
+  }
+
+  Widget _buildLiveStatus(TrainStatus status) {
+    final warn = status.lastTrainSoon || !status.running;
+    final bg = warn ? Colors.red.shade50 : Colors.green.shade50;
+    final fg = warn ? Colors.red.shade700 : Colors.green.shade700;
+    final crowdText = switch (status.crowd) {
+      CrowdLevel.high => "Crowded (peak hour)",
+      CrowdLevel.moderate => "Moderate crowd",
+      CrowdLevel.low => "Comfortable",
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(warn ? Icons.warning_amber_rounded : Icons.train, color: fg, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(status.message, style: TextStyle(color: fg, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            "${status.lineName}: trains every ${status.frequencyMinutes} min · Last train ${status.lastTrain} · $crowdText",
+            style: const TextStyle(fontSize: 12, color: MetroColors.textMuted),
+          ),
+        ],
       ),
     );
   }

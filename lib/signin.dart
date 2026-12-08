@@ -1,13 +1,15 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'api_service.dart';
 import 'app_state.dart';
 import 'colors.dart';
-import 'logo_painter.dart';
 import 'main_navigator.dart';
 import 'otp_verify.dart';
 
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  final bool redirectToBookTicket;
+
+  const SignInScreen({super.key, this.redirectToBookTicket = false});
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -39,24 +41,82 @@ class _SignInScreenState extends State<SignInScreen> {
     final res = await ApiService.sendOtp(email);
     setState(() => _isLoading = false);
 
-    if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => OtpVerificationScreen(
-            email: email,
-            demoOtp: res['otp'] ?? '1234',
-          ),
-        ),
+    if (!mounted) return;
+    if (res['success'] != true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res['message'] ?? 'Could not send OTP. Try again.')),
       );
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(res['message'] ?? 'OTP sent. Check Inbox and Spam.')),
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OtpVerificationScreen(
+          email: email,
+          redirectToBookTicket: widget.redirectToBookTicket,
+        ),
+      ),
+    );
   }
 
   void _skipSignIn() {
-    globalAppState.setUser("guest@gujaratmetro.in", name: "Guest User");
+    globalAppState.setGuestUser();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (context) => const MainTabNavigator()),
+    );
+  }
+
+  void _showTermsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Terms & Conditions"),
+        content: const SingleChildScrollView(
+          child: Text(
+            "1. TICKET VALIDITY: Mobile QR tickets are valid for entry within 180 minutes from generation or until the last train.\n\n"
+            "2. NON-TRANSFERABLE: Mobile tickets are strictly non-refundable and non-transferable.\n\n"
+            "3. PASSENGER CONDUCT: Passengers must carry a valid digital ticket. Traveling without a valid ticket incurs a penalty fine of up to ₹200 plus max fare.\n\n"
+            "4. AUTOMATED FARE COLLECTION: Tap your digital QR code at automatic fare gates during entry and exit.",
+            style: TextStyle(fontSize: 13, height: 1.5, color: MetroColors.textDark),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close", style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPrivacyPolicyDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text("Privacy Policy"),
+        content: const SingleChildScrollView(
+          child: Text(
+            "1. DATA COLLECTION: We collect your email address solely for login identification, OTP verification, and ticket synchronization.\n\n"
+            "2. GOOGLE SHEETS INTEGRATION: Booking data and verification logs are stored securely in your Google Sheets database.\n\n"
+            "3. DATA SECURITY: Your information is never sold or shared with third parties.\n\n"
+            "4. USER RIGHTS: You may update your account profile or request complete account deletion at any time from the app Profile menu.",
+            style: TextStyle(fontSize: 13, height: 1.5, color: MetroColors.textDark),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close", style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -70,7 +130,19 @@ class _SignInScreenState extends State<SignInScreen> {
           child: Column(
             children: [
               const SizedBox(height: 20),
-              const GujaratMetroLogoWidget(size: 120),
+              SizedBox(
+                width: 140,
+                height: 140,
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.subway,
+                    size: 80,
+                    color: MetroColors.primaryOrange,
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               const Text(
                 "આપણી મેટ્રો",
@@ -155,7 +227,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Terms Checkbox 1
+                    // Terms Checkbox 1 (With Clickable Links)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -171,17 +243,28 @@ class _SignInScreenState extends State<SignInScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: RichText(
-                            text: const TextSpan(
-                              style: TextStyle(fontSize: 12, color: MetroColors.textDark, height: 1.4),
+                            text: TextSpan(
+                              style: const TextStyle(fontSize: 12, color: MetroColors.textDark, height: 1.4),
                               children: [
-                                TextSpan(text: "By providing your email address you have accepted or "),
+                                const TextSpan(text: "By providing your email address you have accepted "),
                                 TextSpan(
                                   text: "Terms and Conditions",
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     color: MetroColors.primaryOrange,
                                     decoration: TextDecoration.underline,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.bold,
                                   ),
+                                  recognizer: TapGestureRecognizer()..onTap = () => _showTermsDialog(context),
+                                ),
+                                const TextSpan(text: " and "),
+                                TextSpan(
+                                  text: "Privacy Policy",
+                                  style: const TextStyle(
+                                    color: MetroColors.primaryOrange,
+                                    decoration: TextDecoration.underline,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  recognizer: TapGestureRecognizer()..onTap = () => _showPrivacyPolicyDialog(context),
                                 ),
                               ],
                             ),

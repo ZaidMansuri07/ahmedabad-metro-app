@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'api_service.dart';
 import 'app_state.dart';
 import 'colors.dart';
 import 'models.dart';
@@ -18,6 +19,59 @@ class _BookTicketViewState extends State<BookTicketView> {
   String _selectedToStation = ewLineStations.last.name;
   int _passengerCount = 1;
   String _journeyType = "Single Journey";
+  double? _sheetFare;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateFareFromSheet();
+  }
+
+  void _updateFareFromSheet() async {
+    final fare = await ApiService.fetchFareFromSheet(_selectedFromStation, _selectedToStation, _journeyType);
+    if (mounted && fare != null) {
+      setState(() {
+        _sheetFare = fare;
+      });
+    }
+  }
+
+  void _showNotificationsDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.notifications_active, color: MetroColors.primaryOrange),
+            SizedBox(width: 10),
+            Text("Service Alerts & News"),
+          ],
+        ),
+        content: const SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("• Phase 2 Extension Open:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: MetroColors.primaryOrange)),
+              Text("New metro service from Motera Stadium to GNLU and GIFT City is now fully operational!", style: TextStyle(fontSize: 12, height: 1.4)),
+              Divider(height: 16),
+              Text("• Special Match Service:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: MetroColors.primaryOrange)),
+              Text("Extended train operations available up to 11:30 PM on Narendra Modi Stadium event days.", style: TextStyle(fontSize: 12, height: 1.4)),
+              Divider(height: 16),
+              Text("• Automatic Fare Discount:", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: MetroColors.primaryOrange)),
+              Text("Get 10% discount on all Return Journey mobile QR tickets.", style: TextStyle(fontSize: 12, height: 1.4)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Close", style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +106,9 @@ class _BookTicketViewState extends State<BookTicketView> {
                     onPressed: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const SignInScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const SignInScreen(redirectToBookTicket: true),
+                        ),
                       );
                     },
                     style: ElevatedButton.styleFrom(
@@ -60,7 +116,7 @@ class _BookTicketViewState extends State<BookTicketView> {
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
-                    child: const Text("Sign In Now", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    child: const Text("Login Here", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -70,17 +126,47 @@ class _BookTicketViewState extends State<BookTicketView> {
       );
     }
 
-    final fare = FareService.calculateFare(
+    final baseFare = _sheetFare ?? FareService.calculateFare(
       _selectedFromStation,
       _selectedToStation,
       journeyType: "Single",
     );
-    final totalFare = fare * _passengerCount;
+
+    double unitFare = baseFare;
+    if (_sheetFare == null && _journeyType == "Return Journey") {
+      unitFare = (baseFare * 2) * 0.90;
+    }
+
+    final totalFare = unitFare * _passengerCount;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Dashboard"),
+        title: const Text("Book Ticket"),
         actions: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.notifications_none, size: 26),
+                onPressed: () => _showNotificationsDialog(context),
+              ),
+              Positioned(
+                right: 6,
+                top: 6,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    color: Colors.redAccent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Text(
+                    "3",
+                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.person_outline, size: 28),
             onPressed: () {
@@ -130,92 +216,44 @@ class _BookTicketViewState extends State<BookTicketView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Journey Type Toggle
+                  // 3 Journey Tabs (Single, Return, Group)
                   Row(
                     children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() {
+                      _buildJourneyTab(
+                        title: "Single\nJourney",
+                        icon: Icons.arrow_upward,
+                        type: "Single Journey",
+                        onTap: () {
+                          setState(() {
                             _journeyType = "Single Journey";
                             _passengerCount = 1;
-                          }),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.arrow_upward,
-                                    size: 18,
-                                    color: _journeyType == "Single Journey"
-                                        ? MetroColors.primaryOrange
-                                        : MetroColors.textMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    "Single Journey",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                      color: _journeyType == "Single Journey"
-                                          ? MetroColors.primaryOrange
-                                          : MetroColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                height: 2,
-                                color: _journeyType == "Single Journey"
-                                    ? MetroColors.primaryOrange
-                                    : Colors.transparent,
-                              ),
-                            ],
-                          ),
-                        ),
+                          });
+                          _updateFareFromSheet();
+                        },
                       ),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() {
+                      _buildJourneyTab(
+                        title: "Return\nJourney",
+                        icon: Icons.swap_vert,
+                        type: "Return Journey",
+                        onTap: () {
+                          setState(() {
+                            _journeyType = "Return Journey";
+                            if (_passengerCount > 6) _passengerCount = 1;
+                          });
+                          _updateFareFromSheet();
+                        },
+                      ),
+                      _buildJourneyTab(
+                        title: "Group\nJourney",
+                        icon: Icons.groups_outlined,
+                        type: "Group Journey",
+                        onTap: () {
+                          setState(() {
                             _journeyType = "Group Journey";
-                            _passengerCount = 10;
-                          }),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.groups_outlined,
-                                    size: 20,
-                                    color: _journeyType == "Group Journey"
-                                        ? MetroColors.primaryOrange
-                                        : MetroColors.textMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    "Group Journey",
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                      color: _journeyType == "Group Journey"
-                                          ? MetroColors.primaryOrange
-                                          : MetroColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                height: 2,
-                                color: _journeyType == "Group Journey"
-                                    ? MetroColors.primaryOrange
-                                    : Colors.transparent,
-                              ),
-                            ],
-                          ),
-                        ),
+                            if (_passengerCount < 2) _passengerCount = 2;
+                          });
+                          _updateFareFromSheet();
+                        },
                       ),
                     ],
                   ),
@@ -241,7 +279,10 @@ class _BookTicketViewState extends State<BookTicketView> {
                           );
                         }).toList(),
                         onChanged: (val) {
-                          if (val != null) setState(() => _selectedFromStation = val);
+                          if (val != null) {
+                            setState(() => _selectedFromStation = val);
+                            _updateFareFromSheet();
+                          }
                         },
                       ),
                     ),
@@ -268,31 +309,44 @@ class _BookTicketViewState extends State<BookTicketView> {
                           );
                         }).toList(),
                         onChanged: (val) {
-                          if (val != null) setState(() => _selectedToStation = val);
+                          if (val != null) {
+                            setState(() => _selectedToStation = val);
+                            _updateFareFromSheet();
+                          }
                         },
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
 
-                  // Passengers Count
+                  // Passengers Count Stepper
                   const Text("No. of Passengers", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      IconButton.filledTonal(
-                        onPressed: () {
-                          if (_journeyType == "Group Journey" && _passengerCount > 10) {
+                      // Decrement Button
+                      GestureDetector(
+                        onTap: () {
+                          if (_journeyType == "Single Journey") {
+                            return;
+                          } else if (_journeyType == "Group Journey" && _passengerCount > 2) {
                             setState(() => _passengerCount--);
-                          } else if (_journeyType == "Single Journey" && _passengerCount > 1) {
+                          } else if (_journeyType == "Return Journey" && _passengerCount > 1) {
                             setState(() => _passengerCount--);
                           }
                         },
-                        icon: const Icon(Icons.remove),
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.grey.shade200,
-                          foregroundColor: MetroColors.textDark,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: (_journeyType == "Single Journey" ||
+                                    (_journeyType == "Group Journey" && _passengerCount <= 2) ||
+                                    (_journeyType == "Return Journey" && _passengerCount <= 1))
+                                ? Colors.grey.shade400
+                                : MetroColors.primaryOrange,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.remove, color: Colors.white),
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -301,27 +355,50 @@ class _BookTicketViewState extends State<BookTicketView> {
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(width: 16),
-                      IconButton.filledTonal(
-                        onPressed: () {
-                          if (_passengerCount < 50) {
+                      // Increment Button
+                      GestureDetector(
+                        onTap: () {
+                          if (_journeyType == "Single Journey") {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Single Journey allows maximum 1 passenger. Select Group Journey for more."),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          } else if (_journeyType == "Return Journey" && _passengerCount < 6) {
+                            setState(() => _passengerCount++);
+                          } else if (_journeyType == "Group Journey" && _passengerCount < 50) {
                             setState(() => _passengerCount++);
                           }
                         },
-                        icon: const Icon(Icons.add),
-                        style: IconButton.styleFrom(
-                          backgroundColor: MetroColors.primaryOrange,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: _journeyType == "Single Journey" ? Colors.grey.shade400 : MetroColors.primaryOrange,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(Icons.add, color: Colors.white),
                         ),
                       ),
                       const Spacer(),
-                      Text(
-                        "Total: ₹${totalFare.toStringAsFixed(0)}",
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: MetroColors.primaryOrange,
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            "Total: ₹${totalFare.toStringAsFixed(0)}",
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: MetroColors.primaryOrange,
+                            ),
+                          ),
+                          if (_journeyType == "Return Journey")
+                            const Text(
+                              "(10% Discount Applied)",
+                              style: TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -360,10 +437,48 @@ class _BookTicketViewState extends State<BookTicketView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 child: const Text(
-                  "Confirm Ticket & Pay",
+                  "Confirm Ticket",
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildJourneyTab({
+    required String title,
+    required IconData icon,
+    required String type,
+    required VoidCallback onTap,
+  }) {
+    final isSelected = _journeyType == type;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: isSelected ? MetroColors.primaryOrange : MetroColors.textMuted,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                color: isSelected ? MetroColors.primaryOrange : MetroColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              height: 2,
+              color: isSelected ? MetroColors.primaryOrange : Colors.transparent,
             ),
           ],
         ),
@@ -405,38 +520,6 @@ class _BookTicketViewState extends State<BookTicketView> {
   }
 
   void _proceedToPayment() {
-    if (!globalAppState.isLoggedIn) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text("Authentication Required"),
-          content: const Text("You must Sign In with your email address before booking metro tickets."),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Cancel"),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: MetroColors.primaryOrange,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SignInScreen()),
-                );
-              },
-              child: const Text("Sign In Now"),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
     if (_selectedFromStation == _selectedToStation) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Origin and Destination stations cannot be identical.")),
@@ -444,8 +527,12 @@ class _BookTicketViewState extends State<BookTicketView> {
       return;
     }
 
-    final fare = FareService.calculateFare(_selectedFromStation, _selectedToStation);
-    final totalFare = fare * _passengerCount;
+    final baseFare = _sheetFare ?? FareService.calculateFare(_selectedFromStation, _selectedToStation, journeyType: "Single");
+    double unitFare = baseFare;
+    if (_sheetFare == null && _journeyType == "Return Journey") {
+      unitFare = (baseFare * 2) * 0.90;
+    }
+    final totalFare = unitFare * _passengerCount;
 
     Navigator.push(
       context,

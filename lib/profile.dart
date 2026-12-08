@@ -4,6 +4,7 @@ import 'app_state.dart';
 import 'colors.dart';
 import 'settings.dart';
 import 'signin.dart';
+import 'trip_insights.dart';
 
 class ProfileView extends StatelessWidget {
   const ProfileView({super.key});
@@ -68,7 +69,12 @@ class ProfileView extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Column(
+              // Material gives the ListTiles a surface for their tap ripple
+              // (fixes "ListTile background color or ink splashes may be invisible").
+              clipBehavior: Clip.antiAlias,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
                 children: [
                   _buildProfileTile(
                     context,
@@ -78,6 +84,18 @@ class ProfileView extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => const EditAccountView()),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  _buildProfileTile(
+                    context,
+                    icon: Icons.eco_outlined,
+                    title: "My Trip Insights",
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const TripInsightsView()),
                       );
                     },
                   ),
@@ -99,11 +117,9 @@ class ProfileView extends StatelessWidget {
                     icon: Icons.warning_amber_outlined,
                     title: "Disclaimer & Terms",
                     onTap: () {
-                      showAboutDialog(
-                        context: context,
-                        applicationName: "Gujarat Metro Rail",
-                        applicationVersion: "v1.0.0",
-                        applicationLegalese: "Official Gujarat Metro Rail Application. All rights reserved.",
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const OfficialDisclaimerView()),
                       );
                     },
                   ),
@@ -131,6 +147,7 @@ class ProfileView extends StatelessWidget {
                     },
                   ),
                 ],
+              ),
               ),
             ),
           ],
@@ -338,6 +355,50 @@ class _EditAccountViewState extends State<EditAccountView> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class OfficialDisclaimerView extends StatelessWidget {
+  const OfficialDisclaimerView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Disclaimer & Terms")),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10),
+            ],
+          ),
+          child: const SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Official Disclaimer & Terms of Use",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: MetroColors.primaryOrange),
+                ),
+                Divider(height: 20),
+                Text(
+                  "1. OFFICIAL METRO SERVICES:\nThis mobile application provides digital ticketing, route schedules, and station information for Gujarat Metro Rail Corporation (GMRC) Limited.\n\n"
+                  "2. SCHEDULE & FARE ADJUSTMENTS:\nTrain schedules, station operations, and fare pricing are subject to operational adjustments by GMRC without prior notice during emergency repairs, security drills, or public holidays.\n\n"
+                  "3. DIGITAL QR TICKET VALIDITY:\nMobile QR tickets are non-refundable and non-transferable. Digital tickets are valid for entry only up to 180 minutes from generation or until the last scheduled train, whichever is earlier.\n\n"
+                  "4. PASSENGER RESPONSIBILITY:\nPassengers are required to carry a working mobile device with sufficient battery life to present their digital QR ticket at Automatic Fare Collection (AFC) entry and exit gates.\n\n"
+                  "5. LIMITATION OF LIABILITY:\nGujarat Metro Rail Corporation is not liable for indirect losses resulting from train delays, mobile network outages, or device failure during transit.",
+                  style: TextStyle(fontSize: 13, height: 1.6, color: MetroColors.textDark),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,5 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
+import 'route_service.dart';
 
 // ============================================================================
 // STATIONS DATABASE (EAST-WEST & NORTH-SOUTH CORRIDORS)
@@ -63,11 +65,8 @@ class FareService {
       return 0.0;
     }
 
-    final all = allStations;
-    Station s1 = all.firstWhere((element) => element.name == fromStation, orElse: () => ewLineStations.first);
-    Station s2 = all.firstWhere((element) => element.name == toStation, orElse: () => ewLineStations.last);
-
-    double distance = (s1.distanceKm - s2.distanceKm).abs();
+    // Distance along the real route (includes the change of line at Old High Court).
+    double distance = RouteService.distanceKm(fromStation, toStation);
     if (distance == 0) distance = 4.5;
 
     double baseFare = 5.0;
@@ -98,12 +97,18 @@ class FareService {
 
 class AppState extends ChangeNotifier {
   UserProfile userProfile = UserProfile(
-    name: "Gujarat Commuter",
+    name: "Guest User",
     email: "guest@gujaratmetro.in",
-    mobile: "+91 9876543210",
+    mobile: "",
   );
   bool isLoggedIn = false;
   List<TicketModel> userTickets = [];
+
+  // Preferences & Settings
+  String selectedLanguage = "English"; // English, Gujarati, Hindi, Urdu, Spanish, Arabic, Italian, French
+  ThemeMode themeMode = ThemeMode.system; // System, Light, Dark
+  bool promoMessagesEnabled = true;
+  bool locationEnabled = false;
 
   void setUser(String email, {String? name}) {
     userProfile.email = email;
@@ -113,6 +118,64 @@ class AppState extends ChangeNotifier {
       userProfile.name = email.split('@')[0];
     }
     isLoggedIn = true;
+    _saveSession();
+    notifyListeners();
+  }
+
+  // --------------------------------------------------------------------------
+  // Remembered login: the signed-in user is kept on the device until Logout.
+  // --------------------------------------------------------------------------
+  static const _kEmail = 'session_email';
+  static const _kName = 'session_name';
+  static const _kMobile = 'session_mobile';
+  static const _kEmergency = 'session_emergency';
+
+  /// Restores a saved login (called from the splash screen at app start).
+  Future<void> restoreSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final email = prefs.getString(_kEmail);
+      if (email == null || email.isEmpty) return;
+      userProfile = UserProfile(
+        name: prefs.getString(_kName) ?? email.split('@')[0],
+        email: email,
+        mobile: prefs.getString(_kMobile) ?? '',
+        emergencyContact: prefs.getString(_kEmergency) ?? '+91 112',
+      );
+      isLoggedIn = true;
+      notifyListeners();
+    } catch (_) {
+      // Storage unavailable: fall back to asking the user to sign in.
+    }
+  }
+
+  Future<void> _saveSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kEmail, userProfile.email);
+      await prefs.setString(_kName, userProfile.name);
+      await prefs.setString(_kMobile, userProfile.mobile);
+      await prefs.setString(_kEmergency, userProfile.emergencyContact);
+    } catch (_) {}
+  }
+
+  Future<void> _clearSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final k in [_kEmail, _kName, _kMobile, _kEmergency]) {
+        await prefs.remove(k);
+      }
+    } catch (_) {}
+  }
+
+  void setGuestUser() {
+    userProfile = UserProfile(
+      name: "Guest User",
+      email: "guest@gujaratmetro.in",
+      mobile: "",
+    );
+    isLoggedIn = false;
+    _clearSession();
     notifyListeners();
   }
 
@@ -121,6 +184,27 @@ class AppState extends ChangeNotifier {
     userProfile.email = email;
     userProfile.mobile = mobile;
     userProfile.emergencyContact = emergency;
+    if (isLoggedIn) _saveSession();
+    notifyListeners();
+  }
+
+  void setLanguage(String lang) {
+    selectedLanguage = lang;
+    notifyListeners();
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    themeMode = mode;
+    notifyListeners();
+  }
+
+  void setPromoMessages(bool val) {
+    promoMessagesEnabled = val;
+    notifyListeners();
+  }
+
+  void setLocationEnabled(bool val) {
+    locationEnabled = val;
     notifyListeners();
   }
 
@@ -132,6 +216,7 @@ class AppState extends ChangeNotifier {
     );
     isLoggedIn = false;
     userTickets.clear();
+    _clearSession();
     notifyListeners();
   }
 
